@@ -1,6 +1,6 @@
 ---
 title: "Ddareungi_Rain_Analysis"
-author: "오우찬"
+author: "Woochan oh"
 date: "2026-12-21"
 output: html_document
 ---
