@@ -1,0 +1,93 @@
+---
+title: "Jamsu_fest"
+author: "오우찬"
+date: "2026-12-21"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+```{r}
+library(dplyr)
+library(ggplot2) # packages needed
+library(readr)
+```
+
+
+
+#2 ATE of Jamsu-bridge walking festival
+
+![Jamsu seoul bike map](Bike_jamsu.png)
+We selected 5 nearest Seoul bike rental location from Jamsu-bridge : 825(서빙고동 주민센터 앞), 867(	서빙고역 광장(1번출구)), 2217(	아크로리버뷰 부지 앞), 808(서빙고동 금호맨션 앞), 2523(뉴코아 킴스클럽 앞)
+
+
+```{r}
+bike26<-read_csv("Seoulbike26_time.csv", locale=locale(encoding="CP949"))
+```
+
+
+```{r}
+bike26<-rename(bike26, date="대여일자", time="대여시간", num_rent="대여소번호", name_rent="대여소명", code_rent="대여구분코드", sex="성별", code_age="연령대코드", num_use="이용건수", move="운동량", carbon="탄소량", move_amount="이동거리(M)", amount_time="이용시간(분)")
+```
+
+
+```{r}
+bike26<-bike%>%select(-code_rent) # name is not good
+
+
+bike26$num_rent<-as.integer(bike$num_rent) # as code
+
+```
+
+```{r}
+bike_j<-bike26%>%filter(num_rent %in% c(825, 867, 2217, 808, 2523), (time>=13 & time<=21))
+# only see 13-21 data since it is the time where the festival holds
+```
+
+```{r}
+ggplot(data=bike_j, mapping=aes(x=date))+
+  geom_histogram()
+
+# outlier at 0520
+```
+
+
+
+Process : 1. 
+
+
+```{r}
+bike_holiday<-bike_j%>%filter(as.character(date) %in% c("2026-05-02", "2026-05-03", "2026-05-09", "2026-05-10", "2026-05-16","2026-05-17", "2026-05-23", "2026-05-24", "2026-05-30", "2026-05-31"))
+
+SS<-c("2026-05-02", "2026-05-03", "2026-05-09", "2026-05-10", "2026-05-16","2026-05-17", "2026-05-23", "2026-05-24", "2026-05-30", "2026-05-31")
+
+Sat<-SS[c(1, 3, 5, 7, 9)]
+Sun<-SS[c(2, 4, 6, 8, 10)]
+```
+
+We Assume there are no backdoor-effect between Treatment : whether festival and Outcome : amount of rent
+Then, By backdoor criterion, we can get ATE by simply conditioning on the Date, since Date directly determines whether festival holds.
+
+```{r}
+bike_Sat_mean<-bike_holiday%>%filter(as.character(date) %in% Sat)%>%summarise(count=n())%>%mutate(mean=mean(count))
+
+bike_Sun_mean<-bike_holiday%>%filter(as.character(date) %in% Sun)%>%summarise(count=n())%>%mutate(mean=mean(count))
+
+ATE<-as.integer(bike_Sun_mean$mean-bike_Sat_mean$mean)
+
+ATE
+
+```
+
+```{r}
+ATE/as.integer(bike_Sat_mean$mean)
+```
+
+
+ATE was positive, about 2.64%p larger. However, there might be included confounding effect due to 
+difference in date, etc. 
+
+
