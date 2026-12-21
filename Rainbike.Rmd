@@ -1,0 +1,111 @@
+---
+title: "Ddareungi_Rain_Analysis"
+author: "오우찬"
+date: "2026-12-21"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+this analysis is toy project of studying causal inference, with Ddareungi Data, at 2025.5. with rain data at same period.
+
+```{r}
+library(dplyr)
+library(ggplot2) # packages needed
+```
+
+
+```{r}
+
+path <- file.choose()
+bike <- read.csv(path, fileEncoding="CP949")
+
+names(bike)
+
+bike<-rename(bike, date="대여일자", time="대여시간", num_rent="대여소번호", name_rent="대여소명", code_rent="대여구분코드", sex="성별", code_age="연령대코드", num_use="이용건수", move="운동량", carbon="탄소량", move_amount="이동거리.M.", amount_time="이용시간.분.")
+
+```
+
+```{r}
+path2<-file.choose()
+rain<-read.csv(path2, fileEncoding="CP949")
+
+names(rain)
+
+
+```
+Objective : ATT (binary, 1 when rain / 0 when not rain) of rain(day-wise), on rent of bike (-ATT)
+
+```{r}
+sum(is.na(bike)) # no NA on bike data
+``` 
+
+```{r}
+sum(is.na(rain))
+```
+
+aggregate 
+
+```{r}
+
+rain$date<-as.Date(rain$date)
+bike$date<-as.Date(bike$date)
+
+```
+
+
+```{r}
+bike_rain<-left_join(bike, rain, by="date")
+
+head(bike_rain)
+
+```
+
+```{r}
+ggplot(data=bike_rain, mapping=aes(x=date))+
+  geom_histogram()
+
+count_bike_date<-bike%>%group_by(date=as.Date(substr(date, 1, 10)))%>%
+  summarise(n=n(), .groups="drop")
+
+join_bike_rain_count<-left_join(count_bike_date, rain, by="date")%>%mutate(rained=as.integer(prec!=0))
+
+
+
+```
+There are unobserved confounders between T(0/1, whether rained) and Y(amount of bike rent), just like
+cloudyness, etc...
+
+So most we can do from this data is derive Bound of ATT & perform Sensitivity analysis
+
+```{r}
+# D=E[Y|T=1]-E[Y|T=0]
+D_table<-join_bike_rain_count%>%group_by(rained)%>%summarise(mean=mean(n))
+D<-as.double(D_table[2, 'mean']-D_table[1, 'mean'])
+
+D
+```
+
+Since ATT=D-B where B=E[Y(0)|T=1]-E[Y(0)|T=0], ATT's sign is reversed if B<-40783.7. To see whether such assumption is rational, we take mean at difference at two successing amount of rent
+
+```{r}
+
+mean_vec<-c()
+
+for(i in 2:nrow(join_bike_rain_count)){
+  m<-abs(join_bike_rain_count[i, 'n']-join_bike_rain_count[i-1, 'n'])/2
+  mean_vec<-c(mean_vec, m)
+}
+
+mean(as.double(mean_vec))
+
+
+```
+
+So, it is rational to Accept the conclusion : ATT<0. i.e. We would have more Rent if there was
+no rain.
+
+
+
